@@ -7,6 +7,7 @@ export default function FriendsDropdown({ friends, setFriends }) {
   const [statusMsg, setStatusMsg] = useState('');
   const [friendToRemove, setFriendToRemove] = useState(null);
   const dropdownRef = useRef(null);
+  const modalRef = useRef(null);
 
   useEffect(() => {
     fetch('/api/friends', { credentials: 'include' })
@@ -21,7 +22,9 @@ export default function FriendsDropdown({ friends, setFriends }) {
 
   useEffect(() => {
     function handleClickOutside(e) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+      const clickedDropdown = dropdownRef.current && dropdownRef.current.contains(e.target);
+      const clickedModal = modalRef.current && modalRef.current.contains(e.target);
+      if (!clickedDropdown && !clickedModal) {
         setIsOpen(false);
       }
     }
@@ -44,6 +47,8 @@ export default function FriendsDropdown({ friends, setFriends }) {
           const data = await res.json();
           const available = (data.users || []).filter((u) => !friends.includes(u));
           setSearchResults(available);
+        } else if (res.status === 401) {
+          setStatusMsg('Session expired. Please log in again.');
         }
       } catch {
         setSearchResults([]);
@@ -96,7 +101,7 @@ export default function FriendsDropdown({ friends, setFriends }) {
       <div className="position-relative d-inline-block" ref={dropdownRef}>
         <button
           type="button"
-          className="btn btn-outline-light btn-sm dropdown-toggle"
+          className="btn btn-outline-dark btn-sm dropdown-toggle"
           onClick={() => {
             setIsOpen((prev) => !prev);
             setStatusMsg('');
@@ -107,8 +112,8 @@ export default function FriendsDropdown({ friends, setFriends }) {
 
         {isOpen && (
           <div
-            className="dropdown-menu dropdown-menu-end show bg-dark text-light border-secondary p-2 shadow"
-            style={{ minWidth: '260px', right: 0, zIndex: 1050 }}
+            className="dropdown-menu dropdown-menu-lg-end show bg-dark text-light border-secondary p-2 shadow"
+            style={{ minWidth: '260px', maxWidth: 'calc(100vw - 2rem)', zIndex: 1050 }}
           >
             {friends.map((friend) => (
               <div
@@ -156,7 +161,7 @@ export default function FriendsDropdown({ friends, setFriends }) {
                 </div>
               )}
 
-              {searchQuery.trim() && searchResults.length === 0 && (
+              {searchQuery.trim() && searchResults.length === 0 && !statusMsg && (
                 <div className="text-secondary small mt-1 px-1">No matching users found</div>
               )}
 
@@ -173,7 +178,7 @@ export default function FriendsDropdown({ friends, setFriends }) {
           tabIndex="-1"
           style={{ backgroundColor: 'rgba(0, 0, 0, 0.65)', zIndex: 1060 }}
         >
-          <div className="modal-dialog modal-dialog-centered modal-sm">
+          <div className="modal-dialog modal-dialog-centered modal-sm" ref={modalRef}>
             <div className="modal-content bg-dark text-light border-secondary">
               <div className="modal-body text-center pt-4">
                 <p className="mb-0">
