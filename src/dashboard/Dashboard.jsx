@@ -14,10 +14,27 @@ export default function Dashboard() {
   
   const [dailyQuote, setDailyQuote] = useState({ text: 'Loading...', author: '' });
 
-  const [friendActivity] = useState([
-    { id: 1, text: 'Friend A just logged 8 hours!' },
-    { id: 2, text: 'Friend B just went to bed.' }
-  ]);
+  const [friendActivity, setFriendActivity] = useState([]);
+
+useEffect(() => {
+  const protocol = window.location.protocol === 'http:' ? 'ws' : 'wss';
+  const port = window.location.port ? `:${window.location.port}` : '';
+  const socket = new WebSocket(`${protocol}://${window.location.hostname}${port}/ws`);
+
+  socket.onmessage = async (event) => {
+    try {
+      const raw = typeof event.data === 'string' ? event.data : await event.data.text();
+      const activity = JSON.parse(raw);
+      setFriendActivity((prev) => [activity, ...prev]);
+    } catch (err) {
+      console.error('Failed to parse WebSocket message:', err);
+    }
+  };
+
+  return () => {
+    socket.close();
+  };
+  }, []);
 
   const MAX_HOURS = 12;
   const TARGET_HOURS = 8.0;
