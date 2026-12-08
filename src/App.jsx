@@ -7,23 +7,37 @@ import FriendsDropdown from './components/FriendsDropdown';
 import { AuthState } from './login/authState';
 
 export default function App() {
-  
   const [userName, setUserName] = useState(localStorage.getItem('userName') || '');
   const [authState, setAuthState] = useState(
     userName ? AuthState.Authenticated : AuthState.Unauthenticated
   );
+  const [friends, setFriends] = useState([]);
 
   return (
     <div className="app-container">
       <header>
         <nav className="navbar navbar-expand-lg navbar-light bg-light">
           <div className="container-fluid">
-            <NavLink className="navbar-brand" to="/">Sleep Compete</NavLink>
-            <div className="navbar-nav">
-              <NavLink className="nav-link" to="/">Home</NavLink>
-              <NavLink className="nav-link" to="/login">Login</NavLink>
-              <NavLink className="nav-link" to="/dashboard">Dashboard</NavLink>
+            <NavLink className="navbar-brand" to="/">
+              Sleep Compete
+            </NavLink>
+            <div className="navbar-nav me-auto">
+              <NavLink className="nav-link" to="/">
+                Home
+              </NavLink>
+              <NavLink className="nav-link" to="/login">
+                Login
+              </NavLink>
+              <NavLink className="nav-link" to="/dashboard">
+                Dashboard
+              </NavLink>
             </div>
+
+            {authState === AuthState.Authenticated && (
+              <div className="d-flex align-items-center">
+                <FriendsDropdown friends={friends} setFriends={setFriends} />
+              </div>
+            )}
           </div>
         </nav>
       </header>
@@ -31,8 +45,8 @@ export default function App() {
       <main className="container my-4">
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route 
-            path="/login" 
+          <Route
+            path="/login"
             element={
               <Login
                 userName={userName}
@@ -40,19 +54,33 @@ export default function App() {
                 onAuthChange={(updatedUserName, updatedAuthState) => {
                   setUserName(updatedUserName);
                   setAuthState(updatedAuthState);
+                  if (updatedAuthState === AuthState.Unauthenticated) {
+                    setFriends([]);
+                  }
                 }}
               />
-            } 
+            }
           />
-          <Route path="/dashboard" element={<Dashboard userName={userName} />} />
+          <Route
+            path="/dashboard"
+            element={<Dashboard userName={userName} friends={friends} />}
+          />
           <Route path="*" element={<h2>404: Page Not Found</h2>} />
         </Routes>
       </main>
 
       <footer className="footer text-center py-3 border-top">
         <div className="container">
-          <span>Author: <strong>Adriana Bassett</strong></span> | 
-          <a href="https://github.com/adrianaabassett/sleepcompete" target="_blank" rel="noopener noreferrer" className="ms-2">
+          <span>
+            Author: <strong>Adriana Bassett</strong>
+          </span>{' '}
+          |
+          <a
+            href="https://github.com/adrianaabassett/sleepcompete"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ms-2"
+          >
             GitHub Repository
           </a>
         </div>
