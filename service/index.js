@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import cookieParser from 'cookie-parser';
 import * as db from './database.js';
 
+const { WebSocketServer, WebSocket } = require('ws');
 const app = express();
 app.use(express.json());
 app.use(cookieParser());
