@@ -39,7 +39,7 @@ useEffect(() => {
   const MAX_HOURS = 12;
   const TARGET_HOURS = 8.0;
   
-  const userName = localStorage.getItem('userName') || 'Insert User Name Here';
+  const userName = localStorage.getItem('userName') || 'Guest';
 
   useEffect(() => {
     fetch('https://quote.cs260.click')
