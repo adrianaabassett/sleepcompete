@@ -85,16 +85,10 @@ app.get('/api/sleep/:userName', verifyAuth, async (req, res) => {
 });
 
 app.post('/api/sleep', verifyAuth, async (req, res) => {
-  const { weekId, sleepData, day, hours, avgHours } = req.body;
+  const { weekId, sleepData } = req.body;
 
   if (req.userName && weekId && sleepData) {
     await db.addSleepData(req.userName, weekId, sleepData);
-    broadcastActivity({
-      id: Date.now(),
-      userName: req.userName,
-      avgHours,
-      text: `${req.userName} just logged ${hours ?? ''} hours of sleep${day ? ` for ${day}` : ''}!`,
-    });
     res.json({ success: true, weekId, sleepData });
   } else {
     res.status(400).json({ error: 'Invalid payload. Requires weekId and sleepData' });
@@ -151,6 +145,16 @@ const wss = new WebSocketServer({ server: httpService });
 
 wss.on('connection', (ws) => {
   ws.isAlive = true;
+
+  ws.on('message', (data) => {
+    const message = typeof data === 'string' ? data : data.toString();
+    wss.clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(message);
+      }
+    });
+  });
+
   ws.on('pong', () => {
     ws.isAlive = true;
   });
@@ -163,12 +167,3 @@ setInterval(() => {
     client.ping();
   });
 }, 10000);
-
-function broadcastActivity(message) {
-  const payload = JSON.stringify(message);
-  wss.clients.forEach((client) => {
-    if (client.readyState === WebSocket.OPEN) {
-      client.send(payload);
-    }
-  });
-}
