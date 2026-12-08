@@ -5,6 +5,7 @@ import { Login } from './login/Login';
 import Dashboard from './dashboard/Dashboard';
 import FriendsDropdown from './components/FriendsDropdown';
 import { AuthState } from './login/authState';
+import './styles.css';
 
 export default function App() {
   const [userName, setUserName] = useState(localStorage.getItem('userName') || '');
@@ -44,7 +45,10 @@ export default function App() {
 
       <main className="container my-4">
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route
+            path="/"
+            element={<Home userName={userName} authState={authState} friends={friends} />}
+          />
           <Route
             path="/login"
             element={

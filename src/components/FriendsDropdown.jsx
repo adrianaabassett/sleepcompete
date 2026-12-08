@@ -108,7 +108,7 @@ export default function FriendsDropdown({ friends, setFriends }) {
       <div className="position-relative d-inline-block" ref={dropdownRef}>
         <button
           type="button"
-          className="btn btn-outline-dark btn-sm dropdown-toggle"
+          className="btn btn-outline-warning btn-sm dropdown-toggle fw-semibold"
           onClick={() => {
             setIsOpen((prev) => !prev);
             setStatusMsg('');
@@ -168,7 +168,7 @@ export default function FriendsDropdown({ friends, setFriends }) {
               )}
 
               {searchQuery.trim() && searchResults.length === 0 && !statusMsg && (
-                <div className="text-secondary small mt-1 px-1">No matching users found</div>
+                <div className="text-light-muted small mt-1 px-1">No matching users found</div>
               )}
 
               {statusMsg && <div className="text-danger small mt-1 px-1">{statusMsg}</div>}
