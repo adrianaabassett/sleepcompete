@@ -29,7 +29,7 @@ export async function createUser(userName, passwordHash) {
   const user = {
     userName: userName,
     passwordHash: passwordHash,
-    token: randomUUID(), // Uses a secure token instead of raw userName in the cookie
+    token: randomUUID(),
     friends: [],
   };
   await userCollection.insertOne(user);
@@ -85,11 +85,14 @@ export async function searchUsers(query, currentUserName) {
   const escaped = query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const users = await userCollection
     .find({
-      userName: { $regex: escaped, $options: 'i', $ne: currentUserName },
+      $and: [
+        { userName: { $regex: escaped, $options: 'i' } },
+        { userName: { $ne: currentUserName } },
+      ],
     })
     .limit(5)
     .toArray();
-  return users.map((u) => u.userName);
+  return users.map((u) => u.userName).filter(Boolean);
 }
 
 export async function getLeaderboardForUsers(userNames, weekId) {

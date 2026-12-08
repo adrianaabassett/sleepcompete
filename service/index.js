@@ -2,8 +2,8 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import cookieParser from 'cookie-parser';
 import * as db from './database.js';
-
 import { WebSocketServer, WebSocket } from 'ws';
+
 const app = express();
 app.use(express.json());
 app.use(cookieParser());
@@ -17,16 +17,16 @@ app.get('/api/quote', async (req, res) => {
     const data = await response.json();
     res.json(data);
   } catch (err) {
-    res.json({ 
-      content: 'Sleep is the golden chain that ties health and our bodies together.', 
-      author: 'Thomas Dekker' 
+    res.json({
+      content: 'Sleep is the golden chain that ties health and our bodies together.',
+      author: 'Thomas Dekker',
     });
-  }    
+  }
 });
 
 app.post('/api/auth/create', async (req, res) => {
   const { userName, password } = req.body;
-  
+
   const existingUser = await db.getUser(userName);
   if (existingUser) {
     return res.status(409).send({ msg: 'User already exists' });
@@ -42,7 +42,7 @@ app.post('/api/auth/create', async (req, res) => {
 app.post('/api/auth/login', async (req, res) => {
   const { userName, password } = req.body;
   const user = await db.getUser(userName);
-  
+
   if (user && (await bcrypt.compare(password, user.passwordHash))) {
     setAuthCookie(res, user.token);
     res.send({ userName: user.userName });
@@ -67,9 +67,9 @@ function setAuthCookie(res, token) {
 const verifyAuth = async (req, res, next) => {
   const token = req.cookies[authCookieName];
   const user = await db.getUserByToken(token);
-  
+
   if (user) {
-    req.userName = user.userName; 
+    req.userName = user.userName;
     next();
   } else {
     res.status(401).send({ msg: 'Unauthorized' });
@@ -79,7 +79,7 @@ const verifyAuth = async (req, res, next) => {
 app.get('/api/sleep/:userName', verifyAuth, async (req, res) => {
   const userName = req.params.userName;
   if (req.userName !== userName) return res.status(403).send({ msg: 'Forbidden' });
-  
+
   const history = await db.getSleepData(userName);
   res.json(history);
 });
@@ -99,10 +99,6 @@ app.post('/api/sleep', verifyAuth, async (req, res) => {
   } else {
     res.status(400).json({ error: 'Invalid payload. Requires weekId and sleepData' });
   }
-});
-
-app.use((_req, res) => {
-  res.sendFile('index.html', { root: 'public' });
 });
 
 app.get('/api/friends', verifyAuth, async (req, res) => {
@@ -141,6 +137,10 @@ app.get('/api/leaderboard/:weekId', verifyAuth, async (req, res) => {
   res.json({ entries });
 });
 
+app.use((_req, res) => {
+  res.sendFile('index.html', { root: 'public' });
+});
+
 const port = process.argv.length > 2 ? process.argv[2] : 4000;
 
 const httpService = app.listen(port, () => {
@@ -172,4 +172,3 @@ function broadcastActivity(message) {
     }
   });
 }
-

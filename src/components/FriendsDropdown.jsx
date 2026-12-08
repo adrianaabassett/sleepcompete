@@ -43,14 +43,21 @@ export default function FriendsDropdown({ friends, setFriends }) {
         const res = await fetch(`/api/users/search?q=${encodeURIComponent(searchQuery)}`, {
           credentials: 'include',
         });
-        if (res.ok) {
-          const data = await res.json();
-          const available = (data.users || []).filter((u) => !friends.includes(u));
-          setSearchResults(available);
-        } else if (res.status === 401) {
-          setStatusMsg('Session expired. Please log in again.');
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok || !contentType.includes('application/json')) {
+          setStatusMsg(
+            res.status === 401
+              ? 'Session expired. Please log in again.'
+              : `Search unavailable (${res.status}). Restart backend server.`
+          );
+          setSearchResults([]);
+          return;
         }
+        const data = await res.json();
+        const available = (data.users || []).filter((u) => !friends.includes(u));
+        setSearchResults(available);
       } catch {
+        setStatusMsg('Search request failed.');
         setSearchResults([]);
       }
     }, 200);
@@ -132,7 +139,6 @@ export default function FriendsDropdown({ friends, setFriends }) {
               </div>
             ))}
 
-            {/* Bottom lookup entry (and sole entry when friends list is empty) */}
             <div className={friends.length > 0 ? 'pt-2' : ''}>
               <input
                 type="text"
@@ -171,7 +177,6 @@ export default function FriendsDropdown({ friends, setFriends }) {
         )}
       </div>
 
-      {/* Confirmation Popup */}
       {friendToRemove && (
         <div
           className="modal d-block"

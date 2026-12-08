@@ -16,12 +16,12 @@ export default function App() {
   return (
     <div className="app-container">
       <header>
-        <nav className="navbar navbar-expand-lg navbar-light bg-light">
+        <nav className="navbar navbar-expand-lg navbar-dark sleep-navbar px-3">
           <div className="container-fluid">
-            <NavLink className="navbar-brand" to="/">
-              Sleep Compete
+            <NavLink className="navbar-brand fw-bold" to="/">
+              SleepCompete
             </NavLink>
-            <div className="navbar-nav me-auto">
+            <div className="navbar-nav me-auto gap-2">
               <NavLink className="nav-link" to="/">
                 Home
               </NavLink>

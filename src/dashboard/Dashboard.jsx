@@ -1,12 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
-export default function Dashboard() {
+export default function Dashboard({ friends = [] }) {
   const [sleepData, setSleepData] = useState({
     Mon: 8.0, Tue: 8.0, Wed: 8.0, Thu: 8.0, Fri: 8.0, Sat: 8.0, Sun: 8.0,
   });
 
   const [history, setHistory] = useState([]);
   const [selectedWeek, setSelectedWeek] = useState('Week 1');
+  const selectedWeekRef = useRef(selectedWeek);
+  selectedWeekRef.current = selectedWeek;
 
   const [selectedDay, setSelectedDay] = useState('Mon');
   const [inputHours, setInputHours] = useState(8.0);
@@ -15,13 +17,27 @@ export default function Dashboard() {
   const [dailyQuote, setDailyQuote] = useState({ text: 'Loading...', author: '' });
 
   const [friendActivity, setFriendActivity] = useState([]);
-  const [peerAverages, setPeerAverages] = useState({});
+  const [leaderboardEntries, setLeaderboardEntries] = useState([]);
   const [wsConnected, setWsConnected] = useState(false);
 
   const MAX_HOURS = 12;
   const TARGET_HOURS = 8.0;
 
   const userName = localStorage.getItem('userName') || 'Guest';
+
+  const fetchLeaderboard = async (week) => {
+    try {
+      const res = await fetch(`/api/leaderboard/${encodeURIComponent(week)}`, {
+        credentials: 'include',
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.entries)) {
+          setLeaderboardEntries(data.entries);
+        }
+      }
+    } catch {}
+  };
 
   useEffect(() => {
     const protocol = window.location.protocol === 'http:' ? 'ws' : 'wss';
@@ -40,15 +56,8 @@ export default function Dashboard() {
       try {
         const raw = typeof event.data === 'string' ? event.data : await event.data.text();
         const activity = JSON.parse(raw);
-
         setFriendActivity((prev) => [activity, ...prev].slice(0, 20));
-
-        if (activity.userName && activity.avgHours !== undefined) {
-          setPeerAverages((prev) => ({
-            ...prev,
-            [activity.userName]: Number(activity.avgHours),
-          }));
-        }
+        fetchLeaderboard(selectedWeekRef.current);
       } catch (err) {
         console.error('Failed to parse WebSocket message:', err);
       }
@@ -93,6 +102,10 @@ export default function Dashboard() {
     }
   }, [selectedWeek, history]);
 
+  useEffect(() => {
+    fetchLeaderboard(selectedWeek);
+  }, [selectedWeek, friends, history]);
+
   const days = Object.keys(sleepData);
   const totalHours = days.reduce((sum, day) => sum + Number(sleepData[day] || 0), 0);
   const avgHours = (totalHours / days.length).toFixed(1);
@@ -101,17 +114,6 @@ export default function Dashboard() {
   useEffect(() => {
     setInputHours(Number(sleepData[selectedDay] || 8.0));
   }, [selectedDay, sleepData]);
-
-  const leaderboardEntries = [
-    { name: userName, avg: Number(avgHours), isCurrentUser: true },
-    ...Object.entries(peerAverages)
-      .filter(([peerName]) => peerName !== userName)
-      .map(([peerName, peerAvg]) => ({
-        name: peerName,
-        avg: Number(peerAvg),
-        isCurrentUser: false,
-      })),
-  ].sort((a, b) => b.avg - a.avg);
 
   const handleSleepSubmit = async (e) => {
     e.preventDefault();
@@ -150,6 +152,8 @@ export default function Dashboard() {
         if (!response.ok) {
           const errData = await response.json().catch(() => ({}));
           setErrorMsg(errData.msg || errData.error || 'Failed to save: Please log in again.');
+        } else {
+          fetchLeaderboard(selectedWeek);
         }
       } catch (err) {
         setErrorMsg('Failed to save to database. Please try again.');
@@ -158,6 +162,11 @@ export default function Dashboard() {
       setErrorMsg(`Invalid input. Please enter a number between 0 and ${MAX_HOURS} hours.`);
     }
   };
+
+  const displayedLeaderboard =
+    leaderboardEntries.length > 0
+      ? leaderboardEntries
+      : [{ userName, avgHours: Number(avgHours), hasLogged: true }];
 
   return (
     <div className="dashboard-view">
@@ -187,11 +196,11 @@ export default function Dashboard() {
               </tr>
             </thead>
             <tbody>
-              {leaderboardEntries.map((entry, index) => (
-                <tr key={entry.name}>
+              {displayedLeaderboard.map((entry, index) => (
+                <tr key={entry.userName}>
                   <td>{index + 1}</td>
-                  <td>{entry.isCurrentUser ? `${entry.name} (You)` : entry.name}</td>
-                  <td>{entry.avg.toFixed(1)}</td>
+                  <td>{entry.userName === userName ? `${entry.userName} (You)` : entry.userName}</td>
+                  <td>{entry.hasLogged ? Number(entry.avgHours).toFixed(1) : 'No logs yet'}</td>
                 </tr>
               ))}
             </tbody>
