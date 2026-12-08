@@ -105,7 +105,13 @@ useEffect(() => {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
-          body: JSON.stringify({ userName, weekId: selectedWeek, sleepData: updatedSleepData }),
+          body: JSON.stringify({
+          userName,
+          weekId: selectedWeek,
+          sleepData: updatedSleepData,
+          day: selectedDay,
+          hours,
+          }),
         });
 
         if (!response.ok) {
