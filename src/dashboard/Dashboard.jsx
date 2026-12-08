@@ -10,6 +10,8 @@ export default function Dashboard({ friends = [] }) {
   const selectedWeekRef = useRef(selectedWeek);
   selectedWeekRef.current = selectedWeek;
 
+  const socketRef = useRef(null);
+
   const [selectedDay, setSelectedDay] = useState('Mon');
   const [inputHours, setInputHours] = useState(8.0);
   const [errorMsg, setErrorMsg] = useState('');
@@ -43,6 +45,7 @@ export default function Dashboard({ friends = [] }) {
     const protocol = window.location.protocol === 'http:' ? 'ws' : 'wss';
     const port = window.location.port ? `:${window.location.port}` : '';
     const socket = new WebSocket(`${protocol}://${window.location.hostname}${port}/ws`);
+    socketRef.current = socket;
 
     socket.onopen = () => {
       setWsConnected(true);
@@ -153,6 +156,16 @@ export default function Dashboard({ friends = [] }) {
           const errData = await response.json().catch(() => ({}));
           setErrorMsg(errData.msg || errData.error || 'Failed to save: Please log in again.');
         } else {
+          if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
+            socketRef.current.send(
+              JSON.stringify({
+                id: Date.now(),
+                userName,
+                avgHours: updatedAvg,
+                text: `${userName} just logged ${hours} hours of sleep for ${selectedDay}!`,
+              })
+            );
+          }
           fetchLeaderboard(selectedWeek);
         }
       } catch (err) {
