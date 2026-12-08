@@ -143,7 +143,7 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
 
 - [X] **I completed the prerequisites for this deliverable** - Deployed Simon WebSocket to `https://simon.adrianabassett.com`, prominently linked the GitHub repository (`https://github.com/adrianaabassett/sleepcompete`) on the Home page and footer, documented progress in `notes.md`, and pushed incremental Git commits.
-- [ ] **Backend listens for WebSocket connection** - I did not complete this part of the deliverable.
+- [X] **Backend listens for WebSocket connection** - Installed the `ws` package in `service/package.json` and initialized a `WebSocketServer` in `service/index.js` attached to the Express HTTP server (`httpService`) with ping/pong keep-alive intervals to maintain active client connections.
 - [ ] **Frontend makes WebSocket connection** - I did not complete this part of the deliverable.
 - [ ] **Data sent over WebSocket connection** - I did not complete this part of the deliverable.
 - [ ] **WebSocket data displayed** - I did not complete this part of the deliverable.
