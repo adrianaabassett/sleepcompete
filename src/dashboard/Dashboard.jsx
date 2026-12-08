@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 
 export default function Dashboard() {
   const [sleepData, setSleepData] = useState({
-    Mon: 8.0, Tue: 8.0, Wed: 8.0, Thu: 8.0, Fri: 8.0, Sat: 8.0, Sun: 8.0
+    Mon: 8.0, Tue: 8.0, Wed: 8.0, Thu: 8.0, Fri: 8.0, Sat: 8.0, Sun: 8.0,
   });
 
   const [history, setHistory] = useState([]);
@@ -11,35 +11,53 @@ export default function Dashboard() {
   const [selectedDay, setSelectedDay] = useState('Mon');
   const [inputHours, setInputHours] = useState(8.0);
   const [errorMsg, setErrorMsg] = useState('');
-  
+
   const [dailyQuote, setDailyQuote] = useState({ text: 'Loading...', author: '' });
 
   const [friendActivity, setFriendActivity] = useState([]);
-
-useEffect(() => {
-  const protocol = window.location.protocol === 'http:' ? 'ws' : 'wss';
-  const port = window.location.port ? `:${window.location.port}` : '';
-  const socket = new WebSocket(`${protocol}://${window.location.hostname}${port}/ws`);
-
-  socket.onmessage = async (event) => {
-    try {
-      const raw = typeof event.data === 'string' ? event.data : await event.data.text();
-      const activity = JSON.parse(raw);
-      setFriendActivity((prev) => [activity, ...prev]);
-    } catch (err) {
-      console.error('Failed to parse WebSocket message:', err);
-    }
-  };
-
-  return () => {
-    socket.close();
-  };
-  }, []);
+  const [peerAverages, setPeerAverages] = useState({});
+  const [wsConnected, setWsConnected] = useState(false);
 
   const MAX_HOURS = 12;
   const TARGET_HOURS = 8.0;
-  
+
   const userName = localStorage.getItem('userName') || 'Guest';
+
+  useEffect(() => {
+    const protocol = window.location.protocol === 'http:' ? 'ws' : 'wss';
+    const port = window.location.port ? `:${window.location.port}` : '';
+    const socket = new WebSocket(`${protocol}://${window.location.hostname}${port}/ws`);
+
+    socket.onopen = () => {
+      setWsConnected(true);
+    };
+
+    socket.onclose = () => {
+      setWsConnected(false);
+    };
+
+    socket.onmessage = async (event) => {
+      try {
+        const raw = typeof event.data === 'string' ? event.data : await event.data.text();
+        const activity = JSON.parse(raw);
+
+        setFriendActivity((prev) => [activity, ...prev].slice(0, 20));
+
+        if (activity.userName && activity.avgHours !== undefined) {
+          setPeerAverages((prev) => ({
+            ...prev,
+            [activity.userName]: Number(activity.avgHours),
+          }));
+        }
+      } catch (err) {
+        console.error('Failed to parse WebSocket message:', err);
+      }
+    };
+
+    return () => {
+      socket.close();
+    };
+  }, []);
 
   useEffect(() => {
     fetch('https://quote.cs260.click')
@@ -78,24 +96,38 @@ useEffect(() => {
   const days = Object.keys(sleepData);
   const totalHours = days.reduce((sum, day) => sum + Number(sleepData[day] || 0), 0);
   const avgHours = (totalHours / days.length).toFixed(1);
-  const daysGoalMet = days.filter(day => Number(sleepData[day] || 0) >= TARGET_HOURS).length;
+  const daysGoalMet = days.filter((day) => Number(sleepData[day] || 0) >= TARGET_HOURS).length;
 
   useEffect(() => {
     setInputHours(Number(sleepData[selectedDay] || 8.0));
   }, [selectedDay, sleepData]);
+
+  const leaderboardEntries = [
+    { name: userName, avg: Number(avgHours), isCurrentUser: true },
+    ...Object.entries(peerAverages)
+      .filter(([peerName]) => peerName !== userName)
+      .map(([peerName, peerAvg]) => ({
+        name: peerName,
+        avg: Number(peerAvg),
+        isCurrentUser: false,
+      })),
+  ].sort((a, b) => b.avg - a.avg);
 
   const handleSleepSubmit = async (e) => {
     e.preventDefault();
     const hours = parseFloat(inputHours);
     if (!isNaN(hours) && hours >= 0 && hours <= MAX_HOURS) {
       const updatedSleepData = { ...sleepData, [selectedDay]: hours };
+      const updatedTotal = Object.values(updatedSleepData).reduce((sum, val) => sum + Number(val || 0), 0);
+      const updatedAvg = (updatedTotal / days.length).toFixed(1);
+
       setSleepData(updatedSleepData);
       setErrorMsg('');
-      
+
       setHistory((prev) => {
         const existing = prev.find((w) => w.weekId === selectedWeek);
         if (existing) {
-          return prev.map((w) => w.weekId === selectedWeek ? { ...w, sleepData: updatedSleepData } : w);
+          return prev.map((w) => (w.weekId === selectedWeek ? { ...w, sleepData: updatedSleepData } : w));
         }
         return [...prev, { weekId: selectedWeek, sleepData: updatedSleepData }];
       });
@@ -106,11 +138,12 @@ useEffect(() => {
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
           body: JSON.stringify({
-          userName,
-          weekId: selectedWeek,
-          sleepData: updatedSleepData,
-          day: selectedDay,
-          hours,
+            userName,
+            weekId: selectedWeek,
+            sleepData: updatedSleepData,
+            day: selectedDay,
+            hours,
+            avgHours: updatedAvg,
           }),
         });
 
@@ -130,7 +163,9 @@ useEffect(() => {
     <div className="dashboard-view">
       <header className="text-center pb-3 mb-4 border-bottom">
         <h2 className="h2">SleepCompete Dashboard</h2>
-        <p className="text-secondary mb-0">Welcome back, <strong className="text-light">{userName}</strong>!</p>
+        <p className="text-secondary mb-0">
+          Welcome back, <strong className="text-light">{userName}</strong>!
+        </p>
       </header>
 
       <section className="mb-4">
@@ -147,14 +182,18 @@ useEffect(() => {
             <thead>
               <tr>
                 <th scope="col">Rank</th>
-                <th scope="col">Friend</th>
+                <th scope="col">User</th>
                 <th scope="col">Average Sleep (Hours)</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td>1</td><td>Alice</td><td>8.2</td></tr>
-              <tr><td>2</td><td>Bob</td><td>7.5</td></tr>
-              <tr><td>3</td><td>You</td><td>{avgHours}</td></tr>
+              {leaderboardEntries.map((entry, index) => (
+                <tr key={entry.name}>
+                  <td>{index + 1}</td>
+                  <td>{entry.isCurrentUser ? `${entry.name} (You)` : entry.name}</td>
+                  <td>{entry.avg.toFixed(1)}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -163,9 +202,9 @@ useEffect(() => {
       <section className="card-style rounded p-4 mb-5">
         <div className="d-flex justify-content-between align-items-center mb-2">
           <h2 className="h4 mb-0">Weekly Sleep Log</h2>
-         
-          <select 
-            className="form-select bg-dark text-light border-secondary w-auto" 
+
+          <select
+            className="form-select bg-dark text-light border-secondary w-auto"
             value={selectedWeek}
             onChange={(e) => setSelectedWeek(e.target.value)}
           >
@@ -175,7 +214,9 @@ useEffect(() => {
             <option value="Week 4">Week 4</option>
           </select>
         </div>
-        <p className="small text-secondary mb-4">Click any day bar or use the form below to update your sleep hours.</p>
+        <p className="small text-secondary mb-4">
+          Click any day bar or use the form below to update your sleep hours.
+        </p>
 
         <div className="sleep-chart-container d-flex justify-content-around align-items-end p-3 mb-4">
           {days.map((day) => {
@@ -185,8 +226,8 @@ useEffect(() => {
             const isSelected = day === selectedDay;
 
             return (
-              <div 
-                key={day} 
+              <div
+                key={day}
                 className={`chart-col text-center ${isSelected ? 'selected' : ''} ${isGoalMet ? 'goal-met' : ''}`}
                 onClick={() => setSelectedDay(day)}
               >
@@ -225,10 +266,12 @@ useEffect(() => {
           <h3 className="h6 mb-3 text-light">Update Day's Hours</h3>
           <div className="row g-2 align-items-end">
             <div className="col-md-5">
-              <label htmlFor="daySelect" className="form-label text-secondary small mb-1">Day</label>
-              <select 
-                id="daySelect" 
-                className="form-select bg-dark text-light border-secondary" 
+              <label htmlFor="daySelect" className="form-label text-secondary small mb-1">
+                Day
+              </label>
+              <select
+                id="daySelect"
+                className="form-select bg-dark text-light border-secondary"
                 value={selectedDay}
                 onChange={(e) => setSelectedDay(e.target.value)}
               >
@@ -242,19 +285,25 @@ useEffect(() => {
               </select>
             </div>
             <div className="col-md-4">
-              <label htmlFor="hoursInput" className="form-label text-secondary small mb-1">Hours Slept (0-12)</label>
-              <input 
-                type="number" 
-                id="hoursInput" 
-                min="0" max="12" step="0.5" 
-                className="form-control bg-dark text-light border-secondary" 
+              <label htmlFor="hoursInput" className="form-label text-secondary small mb-1">
+                Hours Slept (0-12)
+              </label>
+              <input
+                type="number"
+                id="hoursInput"
+                min="0"
+                max="12"
+                step="0.5"
+                className="form-control bg-dark text-light border-secondary"
                 value={inputHours}
                 onChange={(e) => setInputHours(e.target.value)}
-                required 
+                required
               />
             </div>
             <div className="col-md-3">
-              <button type="submit" className="btn btn-warning w-100 fw-bold">Save Hours</button>
+              <button type="submit" className="btn btn-warning w-100 fw-bold">
+                Save Hours
+              </button>
             </div>
           </div>
           {errorMsg && <div className="text-danger small mt-2">{errorMsg}</div>}
@@ -262,15 +311,26 @@ useEffect(() => {
       </section>
 
       <section className="mb-5">
-        <h2 className="text-center h4 mb-3">Live Friend Activity</h2>
+        <div className="d-flex justify-content-center align-items-center gap-2 mb-3">
+          <h2 className="h4 mb-0">Live Friend Activity</h2>
+          <span className={`badge ${wsConnected ? 'bg-success' : 'bg-secondary'}`}>
+            {wsConnected ? 'Live' : 'Connecting...'}
+          </span>
+        </div>
         <div className="card-style rounded p-3 bg-dark border border-secondary">
-          {friendActivity.map((activity) => (
-            <p key={activity.id} className="mb-1">
-              <em>
-                <strong style={{ color: 'var(--accent-color)' }}>[Live]</strong> {activity.text}
-              </em>
+          {friendActivity.length === 0 ? (
+            <p className="text-secondary small mb-0">
+              No live activity yet. Save sleep hours in another tab or account to see real-time updates here.
             </p>
-          ))}
+          ) : (
+            friendActivity.map((activity) => (
+              <p key={activity.id} className="mb-1">
+                <em>
+                  <strong style={{ color: 'var(--accent-color)' }}>[Live]</strong> {activity.text}
+                </em>
+              </p>
+            ))
+          )}
         </div>
       </section>
     </div>
