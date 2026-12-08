@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import cookieParser from 'cookie-parser';
 import * as db from './database.js';
 
-const { WebSocketServer, WebSocket } = require('ws');
+import { WebSocketServer, WebSocket } from 'ws';
 const app = express();
 app.use(express.json());
 app.use(cookieParser());
@@ -104,12 +104,9 @@ app.use((_req, res) => {
 });
 
 const port = process.argv.length > 2 ? process.argv[2] : 4000;
-app.listen(port, () => {
-  console.log(`Server listening on port ${port}`);
-});
 
 const httpService = app.listen(port, () => {
-  console.log(`Listening on port ${port}`);
+  console.log(`Server listening on port ${port}`);
 });
 
 const wss = new WebSocketServer({ server: httpService });
