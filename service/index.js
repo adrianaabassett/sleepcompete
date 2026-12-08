@@ -85,12 +85,14 @@ app.get('/api/sleep/:userName', verifyAuth, async (req, res) => {
 });
 
 app.post('/api/sleep', verifyAuth, async (req, res) => {
-  const { weekId, sleepData, day, hours } = req.body;
+  const { weekId, sleepData, day, hours, avgHours } = req.body;
 
   if (req.userName && weekId && sleepData) {
     await db.addSleepData(req.userName, weekId, sleepData);
     broadcastActivity({
       id: Date.now(),
+      userName: req.userName,
+      avgHours,
       text: `${req.userName} just logged ${hours ?? ''} hours of sleep${day ? ` for ${day}` : ''}!`,
     });
     res.json({ success: true, weekId, sleepData });
