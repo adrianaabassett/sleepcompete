@@ -105,6 +105,42 @@ app.use((_req, res) => {
   res.sendFile('index.html', { root: 'public' });
 });
 
+app.get('/api/friends', verifyAuth, async (req, res) => {
+  const friends = await db.getFriends(req.userName);
+  res.json({ friends });
+});
+
+app.get('/api/users/search', verifyAuth, async (req, res) => {
+  const users = await db.searchUsers(req.query.q || '', req.userName);
+  res.json({ users });
+});
+
+app.post('/api/friends', verifyAuth, async (req, res) => {
+  const { friendName } = req.body;
+  if (!friendName) {
+    return res.status(400).send({ msg: 'Friend username is required.' });
+  }
+  try {
+    const friends = await db.addFriend(req.userName, friendName.trim());
+    res.json({ friends });
+  } catch (err) {
+    res.status(400).send({ msg: err.message });
+  }
+});
+
+app.delete('/api/friends/:friendName', verifyAuth, async (req, res) => {
+  const friends = await db.removeFriend(req.userName, req.params.friendName);
+  res.json({ friends });
+});
+
+app.get('/api/leaderboard/:weekId', verifyAuth, async (req, res) => {
+  const friends = await db.getFriends(req.userName);
+  const allUsers = [req.userName, ...friends];
+  const entries = await db.getLeaderboardForUsers(allUsers, req.params.weekId);
+  entries.sort((a, b) => b.avgHours - a.avgHours);
+  res.json({ entries });
+});
+
 const port = process.argv.length > 2 ? process.argv[2] : 4000;
 
 const httpService = app.listen(port, () => {
@@ -136,3 +172,4 @@ function broadcastActivity(message) {
     }
   });
 }
+
