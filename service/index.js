@@ -89,6 +89,10 @@ app.post('/api/sleep', verifyAuth, async (req, res) => {
   
   if (req.userName && weekId && sleepData) {
     await db.addSleepData(req.userName, weekId, sleepData);
+    broadcastActivity({
+    id: Date.now(),
+    text: `${userName} just logged ${hours} hours of sleep!`,
+});
     res.json({ success: true, weekId, sleepData });
   } else {
     res.status(400).json({ error: 'Invalid payload. Requires weekId and sleepData' });
@@ -103,3 +107,33 @@ const port = process.argv.length > 2 ? process.argv[2] : 4000;
 app.listen(port, () => {
   console.log(`Server listening on port ${port}`);
 });
+
+const httpService = app.listen(port, () => {
+  console.log(`Listening on port ${port}`);
+});
+
+const wss = new WebSocketServer({ server: httpService });
+
+wss.on('connection', (ws) => {
+  ws.isAlive = true;
+  ws.on('pong', () => {
+    ws.isAlive = true;
+  });
+});
+
+setInterval(() => {
+  wss.clients.forEach((client) => {
+    if (client.isAlive === false) return client.terminate();
+    client.isAlive = false;
+    client.ping();
+  });
+}, 10000);
+
+function broadcastActivity(message) {
+  const payload = JSON.stringify(message);
+  wss.clients.forEach((client) => {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(payload);
+    }
+  });
+}
