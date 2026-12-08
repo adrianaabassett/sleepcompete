@@ -3,6 +3,7 @@ import { Routes, Route, NavLink } from 'react-router-dom';
 import Home from './home/Home';
 import { Login } from './login/Login';
 import Dashboard from './dashboard/Dashboard';
+import FriendsDropdown from './components/FriendsDropdown';
 import { AuthState } from './login/authState';
 
 export default function App() {
